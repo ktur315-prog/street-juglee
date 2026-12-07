@@ -1,0 +1,73 @@
+
+name: Build Street Juggle APK
+
+on:
+  workflow_dispatch:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Extract ZIP
+        run: unzip -q streetjuggle-build.zip -d extracted
+
+      - name: Install dependencies
+        working-directory: extracted/streetjuggle
+        run: |
+          npm install
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+
+      - name: Create Capacitor config
+        working-directory: extracted/streetjuggle
+        run: |
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.streetjuggle.game",
+            "appName": "Street Juggle",
+            "webDir": "dist"
+          }
+          EOF
+
+      - name: Build game
+        working-directory: extracted/streetjuggle
+        run: npm run build
+
+      - name: Add Android
+        working-directory: extracted/streetjuggle
+        run: npx cap add android
+
+      - name: Sync Android
+        working-directory: extracted/streetjuggle
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: extracted/streetjuggle/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Street-Juggle-APK
+          path: extracted/streetjuggle/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
